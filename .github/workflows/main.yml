@@ -14,6 +14,14 @@ jobs:
       # GitHub web upload flattens folders. This puts every file back in its folder.
       - name: Restore folder structure
         run: |
+          # merge stray top-level folders into src/
+          for d in app components; do
+            if [ -d "$d" ]; then
+              mkdir -p "src/$d"
+              cp -rf "$d"/. "src/$d"/
+              rm -rf "$d"
+            fi
+          done
           mv_to() {
             if [ -f "$1" ]; then
               mkdir -p "$2"
