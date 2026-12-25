@@ -4,7 +4,7 @@ import { useSyncExternalStore } from "react";
 
 /**
  * Everything the planner knows about your day, kept in localStorage.
- * Edit SEED below to change the demo day a new visitor sees.
+ * SEED below is the clean start: your name, a few starter habits, nothing else.
  */
 
 export type Tone = "blue" | "violet" | "coral" | "green" | "sun" | "sky" | "pink" | "ink";
@@ -66,48 +66,24 @@ export interface DayState {
   focus: { done: number; goal: number; length: number };
 }
 
-const h = (hh: number, mm = 0) => hh * 60 + mm;
-
 export const SEED: DayState = {
   v: 1,
-  name: "Maya",
-  blocks: [
-    { id: "b1", title: "Morning run", start: h(7), end: h(7, 45), tone: "green", where: "Riverside loop" },
-    { id: "b2", title: "Deep work: pitch deck", start: h(9), end: h(11), tone: "blue", where: "Focus mode", notes: "Open with the customer quote. Keep it to 12 slides.", steps: [{ id: "s1", text: "Story outline", done: true }, { id: "s2", text: "Customer quote slide", done: false }, { id: "s3", text: "Pricing slide", done: false }, { id: "s4", text: "Send draft to Leo", done: false }] },
-    { id: "b3", title: "Design review", start: h(11, 30), end: h(12, 15), tone: "violet", where: "Studio · 4 people", notes: "Bring the new onboarding screens.", steps: [{ id: "s1", text: "Print the flows", done: false }, { id: "s2", text: "Ask about the empty states", done: false }] },
-    { id: "b4", title: "Lunch with Ana", start: h(13), end: h(14), tone: "coral", where: "Café Lumen", notes: "Ask about the ceramics class for her birthday." },
-    { id: "b5", title: "Inbox + admin", start: h(14, 30), end: h(15, 15), tone: "sun" },
-    { id: "b6", title: "Write chapter 3", start: h(16), end: h(17, 30), tone: "sky", where: "Library" },
-    { id: "b7", title: "Yoga", start: h(18, 30), end: h(19, 30), tone: "pink", where: "Flow studio" },
-    { id: "b8", title: "Read + wind down", start: h(21), end: h(22), tone: "ink" },
-  ],
-  tasks: [
-    { id: "t1", title: "Finish the pitch deck story", done: false, top: true, tag: "Work", tone: "blue", mins: 90, notes: "Three acts: problem, the turn, the ask.", steps: [{ id: "s1", text: "Problem in one line", done: true }, { id: "s2", text: "Pick the hero chart", done: false }, { id: "s3", text: "Write the ask", done: false }] },
-    { id: "t2", title: "Send invoice to Northwind", done: true, top: true, tag: "Money", tone: "green", mins: 10 },
-    { id: "t3", title: "Book dentist for January", done: false, top: true, tag: "Health", tone: "coral", mins: 5, notes: "Dr Okafor, 020 7946 0321. Mornings are best." },
-    { id: "t4", title: "Reply to Leo about the trip", done: false, top: false, tag: "Life", tone: "pink", mins: 10 },
-    { id: "t5", title: "Order printer ink", done: false, top: false, tag: "Home", tone: "sun", mins: 5 },
-    { id: "t6", title: "Outline next week's posts", done: false, top: false, tag: "Work", tone: "violet", mins: 30 },
-    { id: "t7", title: "Water the plants", done: true, top: false, tag: "Home", tone: "sky", mins: 5 },
-  ],
+  name: "Melaku",
+  blocks: [],
+  tasks: [],
   habits: [
-    { id: "h1", name: "Water", icon: "droplet", tone: "sky", goal: "8 glasses", week: [true, true, true, true, false, false, false], streak: 12 },
-    { id: "h2", name: "Read", icon: "book", tone: "violet", goal: "20 pages", week: [true, true, false, true, false, false, false], streak: 2 },
-    { id: "h3", name: "Move", icon: "run", tone: "green", goal: "30 minutes", week: [true, false, true, true, false, false, false], streak: 3 },
-    { id: "h4", name: "Breathe", icon: "leaf", tone: "pink", goal: "10 minutes", week: [true, true, true, true, false, false, false], streak: 21 },
-    { id: "h5", name: "Journal", icon: "pen", tone: "sun", goal: "3 lines", week: [false, true, true, false, false, false, false], streak: 0 },
-    { id: "h6", name: "Sleep by 11", icon: "moon", tone: "ink", goal: "Lights out", week: [true, true, false, true, false, false, false], streak: 1 },
+    { id: "h1", name: "Water", icon: "droplet", tone: "sky", goal: "8 glasses", week: [false, false, false, false, false, false, false], streak: 0 },
+    { id: "h2", name: "Read", icon: "book", tone: "violet", goal: "20 pages", week: [false, false, false, false, false, false, false], streak: 0 },
+    { id: "h3", name: "Move", icon: "run", tone: "green", goal: "30 minutes", week: [false, false, false, false, false, false, false], streak: 0 },
+    { id: "h5", name: "Journal", icon: "pen", tone: "sun", goal: "3 lines", week: [false, false, false, false, false, false, false], streak: 0 },
+    { id: "h6", name: "Sleep early", icon: "moon", tone: "ink", goal: "Lights out", week: [false, false, false, false, false, false, false], streak: 0 },
   ],
-  notes: [
-    { id: "n1", text: "Deck: open with the customer quote, not the chart.", at: "08:12" },
-    { id: "n2", text: "Ana's birthday is the 29th. Ceramics class voucher?", at: "08:40" },
-    { id: "n3", text: "Chapter 3 ends at the harbour. Keep it short.", at: "09:05" },
-  ],
+  notes: [],
   mood: null,
-  focus: { done: 2, goal: 6, length: 25 },
+  focus: { done: 0, goal: 4, length: 25 },
 };
 
-const KEY = "planner_day_v1";
+const KEY = "planner_day_v2";
 
 let state: DayState = SEED;
 let loaded = false;

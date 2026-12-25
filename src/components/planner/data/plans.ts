@@ -26,8 +26,8 @@ export interface Goal {
 }
 
 /** Default links between goals and Today's habits, for saved data without them. */
-export const GOAL_HABITS: Record<string, string[]> = { g1: ["h3", "h6"], g2: ["h2", "h5"], g3: [], g4: ["h2"] };
-export const GOAL_DUE: Record<string, string> = { g1: "2027-03-14", g2: "2027-06-30", g3: "2027-08-01", g4: "2027-05-01" };
+export const GOAL_HABITS: Record<string, string[]> = {};
+export const GOAL_DUE: Record<string, string> = {};
 
 export interface Trip {
   id: string;
@@ -50,111 +50,18 @@ export interface PlansState {
   goals: Goal[];
   trips: Trip[];
   week: WeekItem[];
-  /** Milestones ticked per month, Jan..Dec, for the chart. */
+  /** Milestones ticked per Ethiopian month (Meskerem..Pagume, 13 slots), for the chart. */
   monthly: number[];
 }
 
-const m = (id: string, title: string, done = false): Milestone => ({ id, title, done });
-
 export const SEED: PlansState = {
-  goals: [
-    {
-      id: "g1",
-      short: "Half marathon",
-      name: "Run a half marathon",
-      tone: "green",
-      why: "Feel strong at 35",
-      milestones: [m("g1a", "Run 5k without stopping", true), m("g1b", "Run 10k", true), m("g1c", "Sign up for the race", true), m("g1d", "Long run of 18k"), m("g1e", "Race day")],
-    },
-    {
-      id: "g2",
-      short: "First draft",
-      name: "Write the first draft",
-      tone: "violet",
-      why: "The harbour book, finally",
-      milestones: [m("g2a", "Outline all chapters", true), m("g2b", "Chapters 1–2", true), m("g2c", "Chapters 3–5"), m("g2d", "Chapters 6–9"), m("g2e", "Print and read it")],
-    },
-    {
-      id: "g3",
-      short: "Bali fund",
-      name: "Save for Bali",
-      tone: "sky",
-      why: "Three weeks, no laptop",
-      jar: "j1",
-      milestones: [m("g3a", "Open the savings jar", true), m("g3b", "Reach 25%", true), m("g3c", "Reach 50%", true), m("g3d", "Book flights"), m("g3e", "Reach 100%")],
-    },
-    {
-      id: "g4",
-      short: "Spanish",
-      name: "Learn Spanish basics",
-      tone: "coral",
-      why: "Order dinner without pointing",
-      milestones: [m("g4a", "30-day streak", true), m("g4b", "Finish unit 1"), m("g4c", "First conversation class"), m("g4d", "Watch a film without subtitles")],
-    },
-  ],
-  trips: [
-    {
-      id: "t1",
-      name: "Goa trip",
-      date: "2027-01-10",
-      place: "Palolem, Goa",
-      scene: "beach",
-      tone: "sky",
-      list: [
-        { id: "t1a", text: "Book the train", done: true },
-        { id: "t1b", text: "Sunscreen + hat", done: false },
-        { id: "t1c", text: "Swimsuits", done: true },
-        { id: "t1d", text: "Download offline maps", done: false },
-        { id: "t1e", text: "Ask Leo to water plants", done: false },
-      ],
-    },
-    {
-      id: "t2",
-      name: "Ana's wedding",
-      date: "2027-02-06",
-      place: "Udaipur",
-      scene: "city",
-      tone: "pink",
-      list: [
-        { id: "t2a", text: "Pick the outfit", done: true },
-        { id: "t2b", text: "Gift: ceramics set", done: false },
-        { id: "t2c", text: "Write the toast", done: false },
-        { id: "t2d", text: "Book the hotel", done: true },
-      ],
-    },
-    {
-      id: "t3",
-      name: "Half marathon",
-      date: "2027-03-14",
-      place: "Riverside 21k",
-      scene: "race",
-      tone: "green",
-      list: [
-        { id: "t3a", text: "New running shoes", done: true },
-        { id: "t3b", text: "Long run 16k", done: false },
-        { id: "t3c", text: "Collect the bib", done: false },
-        { id: "t3d", text: "Plan race-day breakfast", done: false },
-      ],
-    },
-  ],
-  week: [
-    { id: "w1", title: "Gym: legs", day: 0, tone: "green" },
-    { id: "w2", title: "Pitch deck draft", day: 0, tone: "blue" },
-    { id: "w3", title: "Call Mum", day: 1, tone: "pink" },
-    { id: "w4", title: "Chapter 3", day: 1, tone: "violet" },
-    { id: "w5", title: "Design review", day: 2, tone: "blue" },
-    { id: "w6", title: "Long run 14k", day: 3, tone: "green" },
-    { id: "w7", title: "Pay rent", day: 3, tone: "sun" },
-    { id: "w8", title: "Lunch with Ana", day: 4, tone: "coral" },
-    { id: "w9", title: "Deep work", day: 4, tone: "blue" },
-    { id: "w10", title: "Yoga", day: 4, tone: "pink" },
-    { id: "w11", title: "Farmers market", day: 5, tone: "sun" },
-    { id: "w12", title: "Plan next week", day: 6, tone: "ink" },
-  ],
-  monthly: [2, 3, 1, 4, 3, 5, 2, 4, 6, 3, 5, 3],
+  goals: [],
+  trips: [],
+  week: [],
+  monthly: Array.from({ length: 13 }, () => 0),
 };
 
-export const plansStore = registerStore<PlansState>("planner_plans_v1", SEED);
+export const plansStore = registerStore<PlansState>("planner_plans_v2", SEED);
 
 /** Progress 0..1. A savings goal reads its Money jar, so both pages always agree. */
 export const goalPct = (g: Goal) => {

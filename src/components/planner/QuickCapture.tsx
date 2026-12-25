@@ -134,7 +134,7 @@ export default function QuickCapture() {
                   ref={input}
                   value={text}
                   onChange={(e) => setText(e.target.value)}
-                  placeholder={type === "auto" ? "Try “Call mum tomorrow at 6” or “Coffee $4.50”" : `New ${TYPES.find((t) => t.id === type)!.label.toLowerCase()}…`}
+                  placeholder={type === "auto" ? "Try “Call mum tomorrow at 6” or “Coffee 45 birr”" : `New ${TYPES.find((t) => t.id === type)!.label.toLowerCase()}…`}
                   className="h-12 min-w-0 flex-1 bg-transparent text-[16px] outline-none placeholder:text-[var(--dl-ink-3)]"
                   aria-label="What do you want to add?"
                 />

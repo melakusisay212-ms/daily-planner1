@@ -10,6 +10,7 @@ import LifeRow, { sip } from "./LifeRow";
 import { healthStore, healthSummary } from "./data/health";
 import { libraryStore, readPages } from "./data/library";
 import { CURRENCY, moneyStore, spentToday } from "./data/money";
+import { iso } from "./links";
 import { journalStore, journalSummary } from "./data/journal";
 import CloseDay, { type DayStat } from "./CloseDay";
 import { CountUp, RiseText, Ticker, burst, trail } from "./motion";
@@ -22,20 +23,28 @@ import NotesPanel from "./NotesPanel";
 import NeedsAttention from "./NeedsAttention";
 import QuickCapture, { quickCapture } from "./QuickCapture";
 import { startLinks } from "./links";
-import { ethFull, holidaysOn } from "./ethiopian";
+import { ethClock, ethFull, ethGreeting, fastingOn, holidaysOn } from "./ethiopian";
+import { CITIES, settingsStore } from "./data/settings";
+import CalendarPage from "./pages/CalendarPage";
+import PlansPage from "./pages/PlansPage";
+import HealthPage from "./pages/HealthPage";
+import MoneyPage from "./pages/MoneyPage";
+import FamilyPage from "./pages/FamilyPage";
+import LibraryPage from "./pages/LibraryPage";
+import JournalPage from "./pages/JournalPage";
 import { DayTimeline, FocusCard, HabitBoard, MoodCard, TasksCard, WeekCard } from "./widgets";
 
 export type View = "today" | "calendar" | "plans" | "health" | "money" | "family" | "library" | "journal";
 
-const NAV: { id: View; label: string; Icon: typeof House }[] = [
-  { id: "today", label: "Today", Icon: House },
-  { id: "calendar", label: "Calendar", Icon: CalendarDays },
-  { id: "plans", label: "Plans", Icon: Mountain },
-  { id: "health", label: "Health", Icon: HeartPulse },
-  { id: "money", label: "Money", Icon: Wallet },
-  { id: "family", label: "Family", Icon: Users },
-  { id: "library", label: "Library", Icon: BookOpen },
-  { id: "journal", label: "Journal", Icon: PenLine },
+const NAV: { id: View; label: string; am: string; Icon: typeof House }[] = [
+  { id: "today", label: "Today", am: "ዛሬ", Icon: House },
+  { id: "calendar", label: "Calendar", am: "ቀን መቁጠሪያ", Icon: CalendarDays },
+  { id: "plans", label: "Plans", am: "ዕቅዶች", Icon: Mountain },
+  { id: "health", label: "Health", am: "ጤና", Icon: HeartPulse },
+  { id: "money", label: "Money", am: "ገንዘብ", Icon: Wallet },
+  { id: "family", label: "Family", am: "ቤተሰብ", Icon: Users },
+  { id: "library", label: "Library", am: "ንባብ", Icon: BookOpen },
+  { id: "journal", label: "Journal", am: "ማስታወሻ", Icon: PenLine },
 ];
 
 const PHASES: { id: Phase; Icon: typeof Sun; label: string }[] = [
@@ -80,16 +89,41 @@ function LiveClock({ baseMin }: { baseMin: number }) {
   );
 }
 
-const WEATHER: { id: Weather; label: string; temp: number; Icon: typeof Sun }[] = [
-  { id: "clear", label: "clear", temp: 14, Icon: Sun },
-  { id: "cloudy", label: "cloudy", temp: 11, Icon: Cloud },
-  { id: "rain", label: "rain", temp: 9, Icon: CloudRain },
-  { id: "snow", label: "snow", temp: -1, Icon: CloudSnow },
-];
+const WEATHER_ICON: Record<Weather, typeof Sun> = { clear: Sun, cloudy: Cloud, rain: CloudRain, snow: CloudSnow };
+
+/** Live weather for the chosen city (Open-Meteo, no key). Falls back to a clear sky offline. */
+function useWeather(lat: number, lon: number) {
+  const [w, setW] = useState<{ temp: number; kind: Weather } | null>(null);
+  useEffect(() => {
+    let off = false;
+    const load = () =>
+      fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,weather_code`)
+        .then((r) => r.json())
+        .then((j) => {
+          const c = Number(j?.current?.weather_code);
+          const t = Number(j?.current?.temperature_2m);
+          if (off || Number.isNaN(c) || Number.isNaN(t)) return;
+          const kind: Weather = (c >= 71 && c <= 77) || c === 85 || c === 86 ? "snow" : (c >= 51 && c <= 67) || (c >= 80 && c <= 82) || c >= 95 ? "rain" : c >= 2 ? "cloudy" : "clear";
+          setW({ temp: Math.round(t), kind });
+        })
+        .catch(() => {});
+    load();
+    const id = setInterval(load, 30 * 60_000);
+    return () => {
+      off = true;
+      clearInterval(id);
+    };
+  }, [lat, lon]);
+  return w;
+}
 
 function Today({ s, now, onCloseDay, go }: { s: DayState; now: Date; onCloseDay: () => void; go: (v: View) => void }) {
-  const [wx, setWx] = useState(0);
-  const weather = WEATHER[wx];
+  const settings = settingsStore.use() ?? settingsStore.get();
+  const city = CITIES[settings.city] ?? CITIES[0];
+  const live = useWeather(city.lat, city.lon);
+  const weather = { id: (live?.kind ?? "clear") as Weather, temp: live?.temp, Icon: WEATHER_ICON[live?.kind ?? "clear"] };
+  const cycleCity = () => settingsStore.update((x) => ({ ...x, city: (x.city + 1) % CITIES.length }));
+  const fast = settings.fasting ? fastingOn(now) : null;
   const realMin = now.getHours() * 60 + now.getMinutes();
   const [pinned, setPinned] = useState<Phase | null>(null);
   const [hop, setHop] = useState(0);
@@ -99,7 +133,7 @@ function Today({ s, now, onCloseDay, go }: { s: DayState; now: Date; onCloseDay:
   const day = (now.getDay() + 6) % 7; // Monday = 0
   const todayHoliday = holidaysOn(now)[0]?.name;
 
-  const hello = realMin < 12 * 60 ? "Good morning" : realMin < 18 * 60 ? "Good afternoon" : "Good evening";
+  const hello = ethGreeting(realMin);
   const left = s.blocks.filter((b) => b.start >= realMin).length;
   const dayPct = Math.round(Math.max(0, Math.min(1, (realMin - DAY_START) / (DAY_END - DAY_START))) * 100);
   const topLeft = s.tasks.filter((t) => t.top && !t.done).length;
@@ -133,11 +167,11 @@ function Today({ s, now, onCloseDay, go }: { s: DayState; now: Date; onCloseDay:
             <div className="flex min-w-0 flex-1 flex-col">
               <div className="flex items-center justify-between gap-3">
                 <p className="flex items-center gap-2 text-[11px] font-semibold tracking-[0.18em] text-white/90 uppercase">
-                  <span className="dl-live" /> Live · {ethFull(now)}{todayHoliday ? ` · ${todayHoliday}` : ""}
+                  <span className="dl-live" /> Live · {ethFull(now)}{todayHoliday ? ` · ${todayHoliday}` : ""}{fast ? ` · ${fast.name}` : ""}
                 </p>
                 <button
-                  onClick={() => setWx((w) => (w + 1) % WEATHER.length)}
-                  title="Tap to change the weather"
+                  onClick={cycleCity}
+                  title={`${city.name} · tap to change city`}
                   className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/15 px-3 py-1.5 text-[12.5px] font-semibold text-white backdrop-blur-md transition-colors hover:bg-white/25 lg:hidden"
                 >
                   <weather.Icon className="h-3.5 w-3.5" />
@@ -217,13 +251,13 @@ function Today({ s, now, onCloseDay, go }: { s: DayState; now: Date; onCloseDay:
             {/* Right: clock + the day dial */}
             <div className="flex shrink-0 flex-col items-center gap-2 self-center">
               <button
-                onClick={() => setWx((w) => (w + 1) % WEATHER.length)}
-                title="Tap to change the weather"
+                onClick={cycleCity}
+                title={`${city.name} · tap to change city`}
                 className="hidden items-center gap-1.5 rounded-full border border-white/25 bg-white/15 px-3 py-1.5 text-[13px] font-semibold text-white backdrop-blur-md transition-colors hover:bg-white/25 lg:inline-flex"
               >
                 <weather.Icon className="h-3.5 w-3.5" />
                 <LiveClock baseMin={realMin} />
-                <span className="text-white/75">· {weather.temp}° {weather.label}</span>
+                <span className="text-white/75">· {ethClock(realMin)} · {city.am}{weather.temp != null ? ` ${weather.temp}°` : ""}</span>
               </button>
               <div className="hidden sm:block"><DayDial blocks={s.blocks} minutes={sceneMin} size={300} /></div>
               <div className="sm:hidden"><DayDial blocks={s.blocks} minutes={sceneMin} size={270} /></div>
@@ -255,17 +289,6 @@ function Today({ s, now, onCloseDay, go }: { s: DayState; now: Date; onCloseDay:
 
       {/* 3 · Reflect */}
       {!evening && reflect}
-    </div>
-  );
-}
-
-/** The other seven pages come with the full download. */
-function InDownload() {
-  return (
-    <div className="dl-card mx-auto mt-10 max-w-md p-8 text-center">
-      <p className="dl-display text-[34px] leading-none">In the full download</p>
-      <p className="mt-3 text-[14px] text-[var(--dl-ink-2)]">Calendar, Plans, Health, Money, Family, Library and Journal come with the Day Planner download at smartduke.studio/templates/day-planner.</p>
-      <a href="#today" className="dl-btn dl-btn-primary mt-5 inline-flex h-10">Back to Today</a>
     </div>
   );
 }
@@ -346,16 +369,16 @@ export default function Planner() {
     {
       id: "spend",
       label: "Add a spend",
-      hint: "spent 12 coffee",
+      hint: "spent 45 buna",
       group: "Log",
       Icon: Wallet,
       prefixes: ["spent", "spend", "paid"],
       run: (t) => {
         const amount = Number(t.match(/\d+(\.\d+)?/)?.[0] ?? 0);
-        if (!amount) return "Add an amount, like “spent 12 coffee”";
-        const label = t.replace(/^(spent|spend|paid)\s*/i, "").replace(/[$₹€£]?\d+(\.\d+)?/, "").trim() || "Spend";
+        if (!amount) return "Add an amount, like “spent 45 buna”";
+        const label = t.replace(/^(spent|spend|paid)\s*/i, "").replace(/(br|birr|ብር|[$₹€£])?\s*\d+(\.\d+)?\s*(br|birr|ብር)?/i, "").trim() || "Spend";
         const d = new Date();
-        moneyStore.update((m) => ({ ...m, spends: [...m.spends, { id: Math.random().toString(36).slice(2, 9), label: label[0].toUpperCase() + label.slice(1), amount, cat: "food", at: fmt(d.getHours() * 60 + d.getMinutes()) }] }));
+        moneyStore.update((m) => ({ ...m, spends: [...m.spends, { id: Math.random().toString(36).slice(2, 9), label: label[0].toUpperCase() + label.slice(1), amount, cat: "food", at: fmt(d.getHours() * 60 + d.getMinutes()), date: iso(d) }] }));
         return `${CURRENCY}${amount} logged`;
       },
     },
@@ -402,13 +425,13 @@ export default function Planner() {
           >
             <Search className="dl-hop-icon h-[19px] w-[19px]" />
           </button>
-          {NAV.map(({ id, label, Icon }) => {
+          {NAV.map(({ id, label, am, Icon }) => {
             const on = view === id;
             return (
               <button
                 key={id}
                 onClick={() => setView(id)}
-                title={label}
+                title={`${label} · ${am}`}
                 aria-label={label}
                 className="group relative flex h-11 w-11 items-center justify-center rounded-2xl transition-colors"
                 style={{ color: on ? "var(--dl-primary)" : "var(--dl-ink-3)" }}
@@ -416,7 +439,7 @@ export default function Planner() {
                 {on && <motion.span layoutId="dl-nav-pill" className="absolute inset-0 rounded-2xl" style={{ background: "var(--dl-primary-soft)" }} transition={{ type: "spring", stiffness: 420, damping: 32 }} />}
                 <Icon className="dl-hop-icon relative h-[19px] w-[19px]" />
                 <span className="pointer-events-none absolute left-[54px] z-20 -translate-x-1 rounded-lg bg-[var(--dl-solid)] px-2 py-1 text-[11.5px] font-semibold whitespace-nowrap text-white opacity-0 transition-all duration-200 group-hover:translate-x-0 group-hover:opacity-100">
-                  {label}
+                  {am} · {label}
                 </span>
               </button>
             );
@@ -425,7 +448,7 @@ export default function Planner() {
           <button onClick={toggleTheme} title={dark ? "Light mode" : "Dark mode"} aria-label={dark ? "Switch to light mode" : "Switch to dark mode"} className="flex h-11 w-11 items-center justify-center rounded-2xl text-[var(--dl-ink-3)] hover:bg-[var(--dl-surface-2)]">
             {dark ? <Sun className="h-[18px] w-[18px]" /> : <Moon className="h-[18px] w-[18px]" />}
           </button>
-          <button onClick={() => { resetDay(); RESETTERS.forEach((r) => r()); }} title="Reset demo day" aria-label="Reset demo day" className="flex h-11 w-11 items-center justify-center rounded-2xl text-[var(--dl-ink-3)] hover:bg-[var(--dl-surface-2)]">
+          <button onClick={() => { if (window.confirm("Erase everything in the planner and start fresh? This cannot be undone.")) { resetDay(); RESETTERS.forEach((r) => r()); } }} title="Start fresh (erases everything)" aria-label="Start fresh" className="flex h-11 w-11 items-center justify-center rounded-2xl text-[var(--dl-ink-3)] hover:bg-[var(--dl-surface-2)]">
             <RotateCcw className="h-[18px] w-[18px]" />
           </button>
           <div className="relative mt-1" title={`${ready}% of today's list ticked`}>
@@ -442,7 +465,13 @@ export default function Planner() {
       <main className="dl-scroll relative min-w-0 flex-1 overflow-y-auto pb-24 md:pb-10">
         <div className="mx-auto max-w-[1180px] px-3 pt-3 sm:px-6 sm:pt-4">
           {view === "today" && <Today s={s} now={now} onCloseDay={() => setCloseOpen(true)} go={setView} />}
-          {view !== "today" && <InDownload />}
+          {view === "calendar" && <CalendarPage now={now} go={setView} />}
+          {view === "plans" && <PlansPage now={now} go={setView} />}
+          {view === "health" && <HealthPage now={now} go={setView} />}
+          {view === "money" && <MoneyPage now={now} go={setView} />}
+          {view === "family" && <FamilyPage now={now} go={setView} />}
+          {view === "library" && <LibraryPage now={now} go={setView} />}
+          {view === "journal" && <JournalPage now={now} go={setView} />}
         </div>
       </main>
 

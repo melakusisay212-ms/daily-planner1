@@ -8,9 +8,9 @@ import { TONE, update as updateDay, useDay } from "./store";
 import { CountUp, burst } from "./motion";
 import { journalStore, iso, MOOD_COLOR, MOOD_WORDS } from "./data/journal";
 import { healthStore } from "./data/health";
-import { MONTH_BASE, moneyStore, spentToday, CURRENCY } from "./data/money";
+import { moneyStore, CURRENCY } from "./data/money";
 import { goalPct, plansStore } from "./data/plans";
-import { reviewStore, weekNo, type Review } from "./data/review";
+import { reviewStore, type Review } from "./data/review";
 import { ethShort, ethWeekday, weekdayMonFirst } from "./ethiopian";
 
 // open/close from anywhere (⌘K, Plans, Calendar)
@@ -39,7 +39,6 @@ const useOpen = () =>
 const STEPS = ["Numbers", "Habits", "Highlights", "Goals", "Next week"];
 const WORDS = ["Calm", "Bold", "Steady", "Focus", "Play", "Rest", "Brave"];
 const DAYS = Array.from({ length: 7 }, (_, i) => weekdayMonFirst(i, true));
-const FOCUS_HIST = [3.5, 4.2, 2.1, 5.0, 3.0, 1.5, 0.5];
 
 export default function WeeklyReview() {
   const open = useOpen();
@@ -79,16 +78,16 @@ export default function WeeklyReview() {
 
   const stats = useMemo(() => {
     if (!day) return null;
-    const tasksDone = day.tasks.filter((t) => t.done).length + dow * 3;
-    const tasksAll = day.tasks.length + dow * 4;
-    const focus = FOCUS_HIST.slice(0, dow).reduce((a, b) => a + b, 0) + (day.focus.done * day.focus.length) / 60;
+    const tasksDone = (journal.tasksDone ?? 0) + day.tasks.filter((t) => t.done).length;
+    const tasksAll = tasksDone + day.tasks.filter((t) => !t.done).length;
+    const focus = ((journal.focusWeek.slice(0, dow).reduce((a, b) => a + b, 0) + day.focus.done) * day.focus.length) / 60;
     const ticks = day.habits.reduce((n, h) => n + h.week.slice(0, dow + 1).filter(Boolean).length, 0);
     const habitPct = Math.round((ticks / Math.max(1, day.habits.length * (dow + 1))) * 100);
     const steps = health.steps.week.slice(0, dow + 1);
     const stepsAvg = Math.round(steps.reduce((a, b) => a + b, 0) / Math.max(1, steps.length));
-    const sleepAvg = health.sleep.nights.reduce((a, b) => a + b, 0) / health.sleep.nights.length;
-    const perDay = Object.values(MONTH_BASE).reduce((a, b) => a + b, 0) / 30;
-    const spent = Math.round(perDay * dow + spentToday(money));
+    const slept = health.sleep.nights.filter((n) => n > 0);
+    const sleepAvg = slept.length ? slept.reduce((a, b) => a + b, 0) / slept.length : 0;
+    const spent = Math.round(money.spends.filter((x) => keys.includes(x.date)).reduce((n, x) => n + x.amount, 0));
     const moods = keys.map((k) => journal.days[k]?.mood ?? null);
     const mm = moods.filter((x): x is number => x != null);
     const moodAvg = mm.length ? mm.reduce((a, b) => a + b, 0) / mm.length : 0;
@@ -125,7 +124,7 @@ export default function WeeklyReview() {
     // 1 numbers
     <div key="n" className="grid grid-cols-2 gap-3 sm:grid-cols-3">
       {[
-        { icon: Check, tone: "violet" as const, k: "Tasks done", v: <><CountUp value={stats.tasksDone} />/{stats.tasksAll}</>, sub: `${Math.round((stats.tasksDone / stats.tasksAll) * 100)}% of the list` },
+        { icon: Check, tone: "violet" as const, k: "Tasks done", v: <><CountUp value={stats.tasksDone} />/{stats.tasksAll}</>, sub: `${Math.round((stats.tasksDone / Math.max(1, stats.tasksAll)) * 100)}% of the list` },
         { icon: Timer, tone: "green" as const, k: "Focus", v: <><CountUp value={stats.focus} decimals={1} />h</>, sub: last ? `${stats.focus >= last.stats.focus ? "▲" : "▼"} vs ${last.stats.focus}h last week` : "deep work" },
         { icon: Flame, tone: "coral" as const, k: "Habits kept", v: <><CountUp value={stats.habitPct} />%</>, sub: last ? `${stats.habitPct >= last.stats.habits ? "▲" : "▼"} vs ${last.stats.habits}% last week` : "of ticks" },
         { icon: Footprints, tone: "sky" as const, k: "Steps a day", v: <CountUp value={stats.stepsAvg} />, sub: `goal ${health.steps.goal.toLocaleString()}` },
@@ -312,7 +311,7 @@ export default function WeeklyReview() {
   ];
 
   const titles = [
-    { t: "Your week in numbers", s: `Week ${weekNo(now)} · ${ethWeekday(monday)} ${ethShort(monday)} to today` },
+    { t: "Your week in numbers", s: `${ethWeekday(monday)} ${ethShort(monday)} to today` },
     { t: "Habits", s: "What stuck, and what slipped" },
     { t: "Highlights", s: "The good bits, and one thing to change" },
     { t: "Goals", s: "Tick what moved; send next steps to next week" },
@@ -342,7 +341,7 @@ export default function WeeklyReview() {
               <p className="flex items-center gap-1.5 text-[11.5px] font-semibold tracking-[0.14em] text-white/80 uppercase">
                 <Sparkles className="h-3.5 w-3.5" /> Weekly review · {done ? "done" : `step ${step + 1} of ${STEPS.length}`}
               </p>
-              <h2 className="dl-display mt-1 text-[32px] leading-tight sm:text-[38px]">{done ? `Week ${weekNo(now)}, wrapped.` : titles[step].t}</h2>
+              <h2 className="dl-display mt-1 text-[32px] leading-tight sm:text-[38px]">{done ? "Week wrapped." : titles[step].t}</h2>
               <p className="text-[13.5px] text-white/85">{done ? "Saved. Your three are starred on Today." : titles[step].s}</p>
               {!done && (
                 <div className="mt-4 flex gap-1.5">

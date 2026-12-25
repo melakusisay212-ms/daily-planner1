@@ -5,7 +5,7 @@
  * page out. `route()` only reads; `commit()` on its result writes.
  *
  *   "Call mum tomorrow at 6"   → Calendar event, family, tomorrow 18:00
- *   "Coffee $4.50"             → Money spend
+ *   "Coffee 45 birr"           → Money spend
  *   "Read 20 pages"            → Library reading log
  *   "Yoga every Monday at 7"   → Calendar, weekly, health
  *   "Book flights by Friday"   → Calendar task due Friday, trip
@@ -18,7 +18,7 @@ import { readPages } from "./data/library";
 import { healthStore } from "./data/health";
 import { plansStore } from "./data/plans";
 import { familyStore } from "./data/family";
-import { ethLong } from "./ethiopian";
+import { ethLong, ethMonthDays, ethToDate, toEth } from "./ethiopian";
 
 export type CaptureType = "auto" | "task" | "event" | "habit" | "expense" | "note" | "health" | "reading" | "goal" | "mood";
 
@@ -88,9 +88,22 @@ function takeDate(t: string, now: Date): { date?: Date; by?: boolean; weekly?: n
   }
   const dom = rest.match(/\b(?:on|by)\s+(?:the\s+)?(\d{1,2})(?:st|nd|rd|th)?\b(?!\s*(?:am|pm|:|\.|pages|min|m\b|h\b))/i);
   if (dom) {
+    // "on the 21st" means the 21st of the Ethiopian month
     const n = Number(dom[1]);
-    const d = new Date(now.getFullYear(), now.getMonth(), n, 12);
-    if (d < now) d.setMonth(d.getMonth() + 1);
+    const e = toEth(now);
+    const startToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    let y = e.y;
+    let m = e.m;
+    let d = ethToDate(y, m, Math.min(n, ethMonthDays(y, m)));
+    if (d < startToday) {
+      m++;
+      if (m > 13) {
+        m = 1;
+        y++;
+      }
+      d = ethToDate(y, m, Math.min(n, ethMonthDays(y, m)));
+    }
+    d.setHours(12);
     return { date: d, by: /by/i.test(dom[0]), rest: rest.replace(dom[0], "") };
   }
   return { rest };
@@ -155,7 +168,7 @@ export function route(raw: string, force: CaptureType = "auto", now = new Date()
   }
 
   // ── Expense ────────────────────────────────────────────────────────
-  const amt = text.match(/(?:[$€£₹]\s*(\d+(?:[.,]\d{1,2})?))|(?:(\d+(?:[.,]\d{1,2})?)\s*(?:dollars|bucks|usd|eur|gbp|inr|rs))/i) ?? (/^(spent|spend|paid)\b/i.test(text) ? text.match(/(\d+(?:[.,]\d{1,2})?)/) : null);
+  const amt = text.match(/(?:(?:[$€£₹]|\b(?:br|birr)\b\.?|ብር)\s*(\d+(?:[.,]\d{1,2})?))|(?:(\d+(?:[.,]\d{1,2})?)\s*(?:birr|br\b|ብር|dollars|bucks|usd|eur|gbp|inr|rs))/i) ?? (/^(spent|spend|paid)\b/i.test(text) ? text.match(/(\d+(?:[.,]\d{1,2})?)/) : null);
   if (force === "expense" || (auto && amt)) {
     const amount = Number((amt?.[1] ?? amt?.[2] ?? text.match(/\d+(?:[.,]\d{1,2})?/)?.[0] ?? "0").replace(",", "."));
     const label = tidy(text.replace(amt?.[0] ?? "", "").replace(/^(spent|spend|paid)\s*(on\s*)?/i, "").replace(/\b(on|for)$/i, "")) || "Spend";
@@ -168,9 +181,9 @@ export function route(raw: string, force: CaptureType = "auto", now = new Date()
       detail: `${CURRENCY}${amount.toFixed(2).replace(/\.00$/, "")} · ${cat}`,
       tone: "sun",
       commit: () => {
-        if (!amount) return "Add an amount, like “Coffee $4.50”";
+        if (!amount) return "Add an amount, like “Coffee 45 birr”";
         const at = fmt(now.getHours() * 60 + now.getMinutes());
-        moneyStore.update((s) => ({ ...s, spends: [...s.spends, { id: uid(), label, amount, cat, at }] }));
+        moneyStore.update((s) => ({ ...s, spends: [...s.spends, { id: uid(), label, amount, cat, at, date: iso(now) }] }));
         return `${CURRENCY}${amount} logged in Money`;
       },
     };
@@ -317,4 +330,4 @@ export function route(raw: string, force: CaptureType = "auto", now = new Date()
   };
 }
 
-export const EXAMPLES = ["Call mum tomorrow at 6", "Coffee $4.50", "Read 20 pages", "Yoga every Monday at 7", "Book flights by Friday", "Feeling great today", "2 glasses of water", "Note: ask Leo about the brief"];
+export const EXAMPLES = ["Call Mum tomorrow at 6", "Buna 45 birr", "Read 20 pages", "Football every Saturday at 4", "Pay Equb by Friday", "Feeling great today", "2 glasses of water", "Note: ask Abebe about the clinic schedule"];

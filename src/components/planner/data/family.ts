@@ -2,13 +2,14 @@
 
 import { registerStore } from "../kv";
 import type { Tone } from "../store";
+import { ethMonthDayKey, nextEthOccurrence, toEth } from "../ethiopian";
 
 /**
  * Family & home: people, whose-turn rota, birthdays, chore wheel, keep in
- * touch, plants and the shared lists. Edit SEED to change the demo family.
+ * touch, plants and the shared lists. Starts with just you.
  *
- * Photos: drop square images in public/family/ and set `photo` below, e.g.
- * photo: "https://smartduke.studio/demo/day-planner/family/maya.webp". Without a photo each person gets a drawn avatar.
+ * Birthdays are kept as Ethiopian month-day ("4-11" = Tahsas 11) with the
+ * Ethiopian birth year, so they come round on the Ethiopian calendar.
  */
 
 export interface Person {
@@ -31,8 +32,10 @@ export interface Rota {
 export interface Birthday {
   id: string;
   name: string;
-  date: string; // MM-DD
-  age?: number; // age they'll turn
+  /** Ethiopian "month-day", e.g. "4-11". */
+  date: string;
+  /** Ethiopian birth year, if known. */
+  year?: number;
   tone: Tone;
 }
 
@@ -73,62 +76,35 @@ export interface FamilyState {
 }
 
 export const SEED: FamilyState = {
-  people: [
-    { id: "maya", name: "Maya", role: "Mum", tone: "coral", look: { skin: "#e8b48f", hair: "#2b1d16", hairStyle: "bun", shirt: "#e5486a" } },
-    { id: "arjun", name: "Arjun", role: "Dad", tone: "blue", look: { skin: "#c68b62", hair: "#1c1a24", hairStyle: "short", shirt: "#3451e8" } },
-    { id: "kiki", name: "Kiki", role: "8 years", tone: "sun", look: { skin: "#d9a07a", hair: "#3a2418", hairStyle: "curly", shirt: "#ffc53d" } },
-    { id: "rosa", name: "Rosa", role: "Grandma", tone: "violet", look: { skin: "#efc6a8", hair: "#d9dbe4", hairStyle: "grey", shirt: "#7c5cff" } },
-  ],
-  rota: [
-    { id: "r1", job: "School run", icon: "car", order: ["arjun", "maya", "rosa"], turn: 0 },
-    { id: "r2", job: "Dinner", icon: "pan", order: ["maya", "arjun", "rosa"], turn: 1 },
-    { id: "r3", job: "Dishes", icon: "dish", order: ["kiki", "arjun", "maya"], turn: 0 },
-    { id: "r4", job: "Bins out", icon: "bin", order: ["arjun", "kiki"], turn: 1 },
-  ],
-  birthdays: [
-    { id: "b1", name: "Ana", date: "12-29", age: 34, tone: "pink" },
-    { id: "b2", name: "Kiki", date: "01-14", age: 9, tone: "sun" },
-    { id: "b3", name: "Rosa", date: "03-02", age: 71, tone: "violet" },
-  ],
-  wheel: ["Vacuum", "Laundry", "Bathroom", "Windows", "Fridge clean", "Sheets", "Dusting", "Car wash"],
-  friends: [
-    { id: "f1", name: "Mum", last: 9, every: 4, tone: "coral" },
-    { id: "f2", name: "Leo", last: 21, every: 14, tone: "blue" },
-    { id: "f3", name: "Priya", last: 3, every: 7, tone: "green" },
-    { id: "f4", name: "Sam", last: 34, every: 30, tone: "violet" },
-    { id: "f5", name: "Uncle Ravi", last: 15, every: 21, tone: "sun" },
-  ],
-  plants: [
-    { id: "p1", name: "Monty", kind: "monstera", every: 4, since: 5 },
-    { id: "p2", name: "Spike", kind: "cactus", every: 14, since: 6 },
-    { id: "p3", name: "Fernanda", kind: "fern", every: 2, since: 3 },
-    { id: "p4", name: "Sly", kind: "snake", every: 10, since: 2 },
-  ],
-  chores: [
-    { id: "c1", text: "Fix the wobbly chair", who: "arjun", done: false },
-    { id: "c2", text: "Tidy the toy corner", who: "kiki", done: true },
-    { id: "c3", text: "Book the boiler service", who: "maya", done: false },
-    { id: "c4", text: "Fold the laundry", who: "rosa", done: false },
-  ],
-  groceries: [
-    { id: "g1", text: "Oat milk ×2", who: "maya", done: false },
-    { id: "g2", text: "Basmati rice", who: "arjun", done: false },
-    { id: "g3", text: "Strawberries", who: "kiki", done: true },
-    { id: "g4", text: "Coriander + limes", who: "rosa", done: false },
-    { id: "g5", text: "Dishwasher tablets", who: "arjun", done: false },
-  ],
-  week: { maya: 7, arjun: 5, kiki: 4, rosa: 6 },
+  people: [{ id: "me", name: "Melaku", role: "Me", tone: "blue", look: { skin: "#8a5a3b", hair: "#15131c", hairStyle: "short", shirt: "#3451e8" } }],
+  rota: [],
+  birthdays: [],
+  wheel: ["Clean the house", "Laundry", "Dishes", "Market run", "Cook", "Coffee ceremony", "Tidy up", "Water the plants"],
+  friends: [],
+  plants: [],
+  chores: [],
+  groceries: [],
+  week: {},
 };
 
-export const familyStore = registerStore<FamilyState>("planner_family_v1", SEED);
+export const familyStore = registerStore<FamilyState>("planner_family_v2", SEED);
 
-/** Days until a MM-DD date, counting from today (0 = today). */
-export function daysUntil(mmdd: string, from = new Date()) {
-  const [m, d] = mmdd.split("-").map(Number);
+/** Ethiopian "month-day" key for any date, to store a birthday. */
+export const birthdayKey = (date: Date) => ethMonthDayKey(date);
+
+/** Next date a birthday falls (Gregorian Date), and how old they turn. */
+export function birthdayInfo(b: Birthday, from = new Date()) {
+  const date = nextEthOccurrence(b.date, from);
   const today = new Date(from.getFullYear(), from.getMonth(), from.getDate());
-  let next = new Date(from.getFullYear(), m - 1, d);
-  if (next < today) next = new Date(from.getFullYear() + 1, m - 1, d);
-  return Math.round((next.getTime() - today.getTime()) / 86_400_000);
+  const days = Math.round((date.getTime() - today.getTime()) / 86_400_000);
+  const turns = b.year ? toEth(date).y - b.year : undefined;
+  return { date, days, turns };
+}
+
+/** Days until an Ethiopian month-day ("4-11"), counting from today (0 = today). */
+export function daysUntil(key: string, from = new Date()) {
+  const today = new Date(from.getFullYear(), from.getMonth(), from.getDate());
+  return Math.round((nextEthOccurrence(key, from).getTime() - today.getTime()) / 86_400_000);
 }
 
 export function familySummary(s: FamilyState) {

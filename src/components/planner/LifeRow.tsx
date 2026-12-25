@@ -112,7 +112,7 @@ export default function LifeRow({ go }: { go: Go }) {
 
   const spent = Math.max(0, m.dailyBudget - m.leftToday);
   const book = l.current;
-  const cover = book && hasCover(book.id) ? `${"https://smartduke.studio/demo/day-planner"}/covers/${book.id}.webp` : null;
+  const cover = book && hasCover(book.id) ? `/covers/${book.id}.webp` : null;
 
   return (
     <div className="@container"><motion.div variants={stagger.parent} initial="hidden" animate="show" className="grid grid-cols-2 gap-3 @xl:grid-cols-3 @xl:gap-5 @4xl:grid-cols-5">

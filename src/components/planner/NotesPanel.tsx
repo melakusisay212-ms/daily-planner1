@@ -6,13 +6,8 @@ import { ArrowUp, Clock3, NotebookPen, PanelRightClose, X } from "lucide-react";
 import { TONE, fmt, uid, update, type DayState } from "./store";
 import { burst } from "./motion";
 import { healthStore, healthSummary } from "./data/health";
-
-const TOMORROW: { at: string; title: string; tone: keyof typeof TONE }[] = [
-  { at: "07:00", title: "Run 5k by the river", tone: "green" },
-  { at: "09:30", title: "Team stand-up", tone: "blue" },
-  { at: "12:30", title: "Pick up Ana's gift", tone: "pink" },
-  { at: "18:00", title: "Kiki's swim class", tone: "sky" },
-];
+import { KIND_TONE, calendarStore, eventsOn } from "./data/calendar";
+import { ethShort, holidaysOn } from "./ethiopian";
 
 /** Four small rings: how today is going, from every page's data. */
 function SoFar({ s }: { s: DayState }) {
@@ -57,6 +52,13 @@ function SoFar({ s }: { s: DayState }) {
 export default function NotesPanel({ s, minutes, onCollapse }: { s: DayState; minutes: number; onCollapse?: () => void }) {
   const [text, setText] = useState("");
   const next = s.blocks.filter((b) => b.end > minutes).sort((a, b) => a.start - b.start).slice(0, 3);
+  const cal = calendarStore.use() ?? calendarStore.get();
+  const tmr = new Date();
+  tmr.setDate(tmr.getDate() + 1);
+  const TOMORROW: { at: string; title: string; tone: keyof typeof TONE }[] = [
+    ...holidaysOn(tmr).map((h) => ({ at: "·", title: h.name, tone: "sun" as const })),
+    ...eventsOn(cal, tmr).map((e) => ({ at: e.start != null ? fmt(e.start) : "·", title: e.title, tone: KIND_TONE[e.kind] as keyof typeof TONE })),
+  ].slice(0, 5);
 
   function add(e: React.FormEvent) {
     e.preventDefault();
@@ -152,7 +154,7 @@ export default function NotesPanel({ s, minutes, onCollapse }: { s: DayState; mi
 
         <SoFar s={s} />
 
-        <p className="dl-eyebrow mt-7 mb-2">Tomorrow</p>
+        <p className="dl-eyebrow mt-7 mb-2">Tomorrow · {ethShort(tmr)}</p>
         <div className="space-y-1.5">
           {TOMORROW.map((t, i) => (
             <motion.div
@@ -168,6 +170,7 @@ export default function NotesPanel({ s, minutes, onCollapse }: { s: DayState; mi
               <span className="min-w-0 flex-1 truncate text-[13px]">{t.title}</span>
             </motion.div>
           ))}
+          {TOMORROW.length === 0 && <p className="px-2.5 text-[13px] text-[var(--dl-ink-3)]">Nothing planned yet. Add it to the Calendar.</p>}
         </div>
       </div>
 

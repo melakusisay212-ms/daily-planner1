@@ -6,7 +6,7 @@ import { Panel, PanelHead } from "./ui";
 import { TONE, type Tone } from "./store";
 import { burst, cheer } from "./motion";
 import { CURRENCY, daysUntil, isPaid, monthKey, moneyStore, nextDue } from "./data/money";
-import { familyStore } from "./data/family";
+import { birthdayInfo, familyStore } from "./data/family";
 import { plansStore } from "./data/plans";
 import { ethShort, upcomingHolidays } from "./ethiopian";
 
@@ -40,11 +40,8 @@ export default function NeedsAttention({ now }: { now: Date }) {
       });
   }
   for (const b of fam.birthdays) {
-    const [m, dd] = b.date.split("-").map(Number);
-    let d = new Date(now.getFullYear(), m - 1, dd);
-    if (inDays(d, now) < 0) d = new Date(now.getFullYear() + 1, m - 1, dd);
-    const n = inDays(d, now);
-    if (n <= 14) rows.push({ id: `bd-${b.id}`, Icon: Cake, tone: "pink", title: `${b.name}'s birthday${b.age ? ` · turns ${b.age}` : ""}`, when: whenLabel(n), days: n, go: "family" });
+    const { days: n, turns } = birthdayInfo(b, now);
+    if (n <= 14) rows.push({ id: `bd-${b.id}`, Icon: Cake, tone: "pink", title: `${b.name}'s birthday${turns ? ` · turns ${turns}` : ""}`, when: whenLabel(n), days: n, go: "family" });
   }
   for (const p of fam.plants) {
     const n = p.every - p.since;

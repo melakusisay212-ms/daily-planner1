@@ -2,20 +2,21 @@
 
 import { registerStore } from "../kv";
 import type { Tone } from "../store";
+import { ethMonthDays, ethToDate, ethMonthName, toEth, toIso } from "../ethiopian";
 
-/** Change this to your currency symbol. */
-export const CURRENCY = "$";
+/** Ethiopian Birr. */
+export const CURRENCY = "Br\u00A0";
 export const money = (n: number, dp = 0) => `${n < 0 ? "-" : ""}${CURRENCY}${Math.abs(n).toLocaleString("en-US", { minimumFractionDigits: dp, maximumFractionDigits: dp })}`;
 
 export type Cat = "food" | "transport" | "fun" | "home" | "health" | "shopping";
 
-export const CATS: Record<Cat, { label: string; tone: Tone; color: string }> = {
-  food: { label: "Food", tone: "coral", color: "#e5486a" },
-  transport: { label: "Transport", tone: "sky", color: "#1d8fe1" },
-  fun: { label: "Fun", tone: "violet", color: "#7c5cff" },
-  home: { label: "Home", tone: "sun", color: "#f5a700" },
-  health: { label: "Health", tone: "green", color: "#0e9f6e" },
-  shopping: { label: "Shopping", tone: "pink", color: "#e0559b" },
+export const CATS: Record<Cat, { label: string; am: string; tone: Tone; color: string }> = {
+  food: { label: "Food", am: "ምግብ", tone: "coral", color: "#e5486a" },
+  transport: { label: "Transport", am: "ትራንስፖርት", tone: "sky", color: "#1d8fe1" },
+  fun: { label: "Fun", am: "መዝናኛ", tone: "violet", color: "#7c5cff" },
+  home: { label: "Home", am: "ቤት", tone: "sun", color: "#f5a700" },
+  health: { label: "Health", am: "ጤና", tone: "green", color: "#0e9f6e" },
+  shopping: { label: "Shopping", am: "ግብይት", tone: "pink", color: "#e0559b" },
 };
 
 export interface Jar {
@@ -34,16 +35,19 @@ export interface Spend {
   amount: number;
   cat: Cat;
   at: string; // HH:MM
+  date: string; // YYYY-MM-DD
 }
 
 export interface Bill {
   id: string;
   name: string;
   amount: number;
-  day: number; // day of month it's due
+  /** Day of the ETHIOPIAN month it is due (1–30). */
+  day: number;
   tone: Tone;
   kind: "bill" | "sub";
-  paidMonth: string | null; // "2026-12" when paid this month
+  /** Ethiopian month key ("2019-4") when paid. */
+  paidMonth: string | null;
 }
 
 export interface MoneyState {
@@ -51,70 +55,111 @@ export interface MoneyState {
   jars: Jar[];
   spends: Spend[];
   bills: Bill[];
-  months: { m: string; spent: number }[]; // last 6 months, oldest first
   monthBudget: number;
 }
 
 export const SEED: MoneyState = {
-  dailyBudget: 60,
-  monthBudget: 2400,
-  jars: [
-    { id: "j1", name: "Bali trip", goal: 3200, saved: 2150, monthly: 350, tone: "sky", emoji: "🌴" },
-    { id: "j2", name: "New laptop", goal: 1800, saved: 640, monthly: 200, tone: "violet", emoji: "💻" },
-    { id: "j3", name: "Rainy-day fund", goal: 6000, saved: 4890, monthly: 400, tone: "green", emoji: "☂️" },
-  ],
-  spends: [
-    { id: "s1", label: "Flat white", amount: 4.5, cat: "food", at: "08:05" },
-    { id: "s2", label: "Metro card top-up", amount: 10, cat: "transport", at: "08:30" },
-    { id: "s3", label: "Pharmacy", amount: 3.5, cat: "health", at: "09:50" },
-  ],
-  bills: [
-    { id: "b1", name: "Rent", amount: 1250, day: 1, tone: "ink", kind: "bill", paidMonth: null },
-    { id: "b2", name: "Phone", amount: 28, day: 21, tone: "sky", kind: "bill", paidMonth: null },
-    { id: "b3", name: "Spotify", amount: 11, day: 24, tone: "green", kind: "sub", paidMonth: null },
-    { id: "b4", name: "Electricity", amount: 64, day: 27, tone: "sun", kind: "bill", paidMonth: null },
-    { id: "b5", name: "Gym", amount: 39, day: 3, tone: "coral", kind: "sub", paidMonth: null },
-    { id: "b6", name: "Cloud storage", amount: 3, day: 9, tone: "violet", kind: "sub", paidMonth: null },
-    { id: "b7", name: "Internet", amount: 45, day: 14, tone: "blue", kind: "bill", paidMonth: null },
-  ],
-  months: [
-    { m: "Jul", spent: 2210 },
-    { m: "Aug", spent: 2580 },
-    { m: "Sep", spent: 2140 },
-    { m: "Oct", spent: 2320 },
-    { m: "Nov", spent: 2050 },
-    { m: "Dec", spent: 1690 },
-  ],
+  dailyBudget: 500,
+  monthBudget: 12000,
+  jars: [],
+  spends: [],
+  bills: [],
 };
 
-export const moneyStore = registerStore<MoneyState>("planner_money_v1", SEED);
+export const moneyStore = registerStore<MoneyState>("planner_money_v2", SEED);
 
-export const monthKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+/** Ideas to add with one tap (the way money actually moves here). */
+export const BILL_IDEAS: { name: string; am: string; kind: Bill["kind"]; tone: Tone }[] = [
+  { name: "Rent", am: "ኪራይ", kind: "bill", tone: "ink" },
+  { name: "Equb", am: "ዕቁብ", kind: "bill", tone: "green" },
+  { name: "Idir", am: "ዕድር", kind: "bill", tone: "violet" },
+  { name: "Electricity", am: "ኤሌክትሪክ", kind: "bill", tone: "sun" },
+  { name: "Water", am: "ውሃ", kind: "bill", tone: "sky" },
+  { name: "Internet", am: "ኢንተርኔት", kind: "bill", tone: "blue" },
+  { name: "Mobile airtime", am: "የሞባይል ካርድ", kind: "sub", tone: "coral" },
+];
+export const JAR_IDEAS: { name: string; emoji: string; tone: Tone }[] = [
+  { name: "Emergency fund", emoji: "☂️", tone: "green" },
+  { name: "Laptop", emoji: "💻", tone: "violet" },
+  { name: "House", emoji: "🏠", tone: "sun" },
+  { name: "Travel", emoji: "✈️", tone: "sky" },
+  { name: "Equb savings", emoji: "🤝", tone: "pink" },
+];
 
-/** The next date a bill falls due, today included. */
+const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+
+/** "2019-4": the Ethiopian month a date falls in. */
+export const monthKey = (d = new Date()) => {
+  const e = toEth(d);
+  return `${e.y}-${e.m}`;
+};
+
+/** The next date a bill falls due (Ethiopian day of month), today included. */
 export function nextDue(day: number, now = new Date()) {
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  let due = new Date(now.getFullYear(), now.getMonth(), day);
-  if (due < today) due = new Date(now.getFullYear(), now.getMonth() + 1, day);
-  return due;
+  const today = startOfDay(now);
+  const e = toEth(today);
+  for (let i = 0; i < 14; i++) {
+    let m = e.m + i;
+    let y = e.y;
+    while (m > 13) {
+      m -= 13;
+      y++;
+    }
+    const due = ethToDate(y, m, Math.min(day, ethMonthDays(y, m)));
+    if (due >= today) return due;
+  }
+  return today;
 }
 
 /** Days until a bill is next due (0 = today). */
 export function daysUntil(day: number, now = new Date()) {
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  return Math.round((nextDue(day, now).getTime() - today.getTime()) / 86400000);
+  return Math.round((nextDue(day, now).getTime() - startOfDay(now).getTime()) / 86400000);
 }
 
 /** A bill is paid when its next due date's month is marked paid. */
 export const isPaid = (b: Bill, now = new Date()) => b.paidMonth === monthKey(nextDue(b.day, now));
 
-export function spentToday(s: MoneyState) {
-  return s.spends.reduce((n, x) => n + x.amount, 0);
+export function spentToday(s: MoneyState, now = new Date()) {
+  const key = toIso(now);
+  return s.spends.filter((x) => x.date === key).reduce((n, x) => n + x.amount, 0);
+}
+
+/** Spends that fall in the same Ethiopian month as `now`. */
+export function monthSpends(s: MoneyState, now = new Date()) {
+  const k = monthKey(now);
+  return s.spends.filter((x) => monthKey(new Date(`${x.date}T12:00:00`)) === k);
+}
+
+export const monthSpent = (s: MoneyState, now = new Date()) => monthSpends(s, now).reduce((n, x) => n + x.amount, 0);
+
+/** This Ethiopian month's spending by category. */
+export function monthByCat(s: MoneyState, now = new Date()) {
+  const out: Record<Cat, number> = { food: 0, transport: 0, fun: 0, home: 0, health: 0, shopping: 0 };
+  monthSpends(s, now).forEach((x) => (out[x.cat] += x.amount));
+  return out;
+}
+
+/** Total spent in each of the last six Ethiopian months, oldest first. */
+export function lastMonths(s: MoneyState, now = new Date(), n = 6) {
+  const e = toEth(now);
+  const out: { key: string; label: string; spent: number }[] = [];
+  for (let i = n - 1; i >= 0; i--) {
+    let m = e.m - i;
+    let y = e.y;
+    while (m < 1) {
+      m += 13;
+      y--;
+    }
+    const key = `${y}-${m}`;
+    const spent = s.spends.filter((x) => monthKey(new Date(`${x.date}T12:00:00`)) === key).reduce((t, x) => t + x.amount, 0);
+    out.push({ key, label: ethMonthName(m), spent });
+  }
+  return out;
 }
 
 /** Small summary for the Today page. */
 export function moneySummary(s: MoneyState, now = new Date()) {
-  const leftToday = s.dailyBudget - spentToday(s);
+  const leftToday = s.dailyBudget - spentToday(s, now);
   const upcoming = s.bills
     .filter((b) => !isPaid(b, now))
     .map((b) => ({ name: b.name, days: daysUntil(b.day, now), amount: b.amount }))
@@ -127,12 +172,4 @@ export function moneySummary(s: MoneyState, now = new Date()) {
     nextBill: upcoming[0] ?? null,
     savedPct: goal ? Math.round((saved / goal) * 100) : 0,
   };
-}
-
-/** This month's spending by category: a demo base plus today's receipts. */
-export const MONTH_BASE: Record<Cat, number> = { food: 420, transport: 130, fun: 210, home: 640, health: 85, shopping: 180 };
-export function monthByCat(s: MoneyState) {
-  const out = { ...MONTH_BASE };
-  s.spends.forEach((x) => (out[x.cat] += x.amount));
-  return out;
 }

@@ -22,6 +22,7 @@ import { moneyStore } from "./data/money";
 import { plansStore } from "./data/plans";
 import { journalStore } from "./data/journal";
 import { familyStore } from "./data/family";
+import { dropOldDemoData, rollover } from "./rollover";
 
 export const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const READ_GOAL = 20;
@@ -82,7 +83,7 @@ function syncGroceries() {
     ...s,
     groceries: [
       ...s.groceries.filter((g) => !drop.includes(g)),
-      ...add.map((text) => ({ id: uid(), text, who: s.people[0]?.id ?? "maya", done: h.bought.includes(text), from: "meals" as const })),
+      ...add.map((text) => ({ id: uid(), text, who: s.people[0]?.id ?? "me", done: h.bought.includes(text), from: "meals" as const })),
     ],
   }));
 }
@@ -104,6 +105,11 @@ export function startLinks() {
       busy = false;
     }
   };
+  dropOldDemoData();
+  rollover();
+  // a page left open past midnight, or a phone waking up the next morning
+  setInterval(() => rollover(), 60_000);
+  document.addEventListener("visibilitychange", () => !document.hidden && rollover());
   [healthStore, libraryStore, moneyStore, journalStore, plansStore, familyStore].forEach((s) => s.subscribe(run));
   run();
 }
