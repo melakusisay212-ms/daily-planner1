@@ -1,0 +1,75 @@
+name: Build
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # GitHub web upload flattens folders. This puts every file back in its folder.
+      - name: Restore folder structure
+        run: |
+          mv_to() {
+            if [ -f "$1" ]; then
+              mkdir -p "$2"
+              mv -f "$1" "$2/$1"
+            fi
+          }
+          mv_to "BlockSheet.tsx" "src/components/planner"
+          mv_to "CalendarPage.tsx" "src/components/planner/pages"
+          mv_to "CloseDay.tsx" "src/components/planner"
+          mv_to "CommandBar.tsx" "src/components/planner"
+          mv_to "DayDial.tsx" "src/components/planner"
+          mv_to "DayScene.tsx" "src/components/planner"
+          mv_to "FamilyPage.tsx" "src/components/planner/pages"
+          mv_to "HealthPage.tsx" "src/components/planner/pages"
+          mv_to "JournalPage.tsx" "src/components/planner/pages"
+          mv_to "LibraryPage.tsx" "src/components/planner/pages"
+          mv_to "LifeRow.tsx" "src/components/planner"
+          mv_to "LiveFeed.tsx" "src/components/planner"
+          mv_to "MoneyPage.tsx" "src/components/planner/pages"
+          mv_to "NeedsAttention.tsx" "src/components/planner"
+          mv_to "NotesPanel.tsx" "src/components/planner"
+          mv_to "Planner.tsx" "src/components/planner"
+          mv_to "PlansPage.tsx" "src/components/planner/pages"
+          mv_to "QuickCapture.tsx" "src/components/planner"
+          mv_to "WeeklyReview.tsx" "src/components/planner"
+          mv_to "calendar.ts" "src/components/planner/data"
+          mv_to "capture.ts" "src/components/planner"
+          mv_to "ethiopian.ts" "src/components/planner"
+          mv_to "family.ts" "src/components/planner/data"
+          mv_to "globals.css" "src/app"
+          mv_to "health.ts" "src/components/planner/data"
+          mv_to "journal.ts" "src/components/planner/data"
+          mv_to "kv.ts" "src/components/planner"
+          mv_to "layout.tsx" "src/app"
+          mv_to "library.ts" "src/components/planner/data"
+          mv_to "links.ts" "src/components/planner"
+          mv_to "money.ts" "src/components/planner/data"
+          mv_to "motion.tsx" "src/components/planner"
+          mv_to "page.tsx" "src/app"
+          mv_to "planner.css" "src/app"
+          mv_to "plans.ts" "src/components/planner/data"
+          mv_to "review.ts" "src/components/planner/data"
+          mv_to "rollover.ts" "src/components/planner"
+          mv_to "settings.ts" "src/components/planner/data"
+          mv_to "store.ts" "src/components/planner"
+          mv_to "theme.ts" "src/components/planner"
+          mv_to "ui.tsx" "src/components/planner"
+          mv_to "widgets.tsx" "src/components/planner"
+          git config user.name "github-actions"
+          git config user.email "actions@github.com"
+          git add -A
+          git commit -m "Restore folder structure" || true
+          git push || true
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
+      - run: npm run build
